@@ -1,4 +1,4 @@
-<%- include('partials/shell-start', { title: title, active: 'admin' }) %>
+<%- include('partials/shell-start') %>
 
     <header class="topbar">
       <div>
@@ -123,7 +123,7 @@
                   <label for="invite_only">Access</label>
                   <div class="radio-list">
                     <label class="radio<%= settings.invite_only === 'true' ? ' is-checked' : '' %>">
-                      <input type="checkbox" name="invite_only"<%= settings.invite_only === 'true' ? ' checked' : '' %>>
+                      <input id="invite_only" type="checkbox" name="invite_only"<%= settings.invite_only === 'true' ? ' checked' : '' %>>
                       <svg aria-hidden="true" focusable="false" class="ic ic--sm"><use href="#i-lock"></use></svg>
                       <span>Invite only</span>
                     </label>

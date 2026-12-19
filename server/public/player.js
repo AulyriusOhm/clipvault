@@ -14,7 +14,7 @@
   var scrub = document.querySelector("[data-scrub]");
   var fill = document.querySelector("[data-fill]");
   var fullscreen = document.querySelector("[data-fullscreen]");
-  var stage = document.querySelector(".player__stage");
+  var player = document.querySelector(".player");
 
   function mmss(value) {
     if (!isFinite(value) || value < 0) {
@@ -27,7 +27,7 @@
   }
 
   function refreshTime() {
-    if (time) {
+    if (time && isFinite(video.duration)) {
       time.textContent = mmss(video.currentTime) + " / " + mmss(video.duration);
     }
     if (scrub && isFinite(video.duration) && video.duration > 0) {
@@ -183,11 +183,12 @@
 
   if (fullscreen) {
     fullscreen.addEventListener("click", function () {
-      var target = stage || video;
       if (document.fullscreenElement) {
         document.exitFullscreen();
-      } else if (target.requestFullscreen) {
-        target.requestFullscreen();
+      } else if (player.requestFullscreen) {
+        player.requestFullscreen();
+      } else if (video.webkitEnterFullscreen) {
+        video.webkitEnterFullscreen();
       }
     });
   }

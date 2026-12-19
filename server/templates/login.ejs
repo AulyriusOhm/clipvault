@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title><%= title %></title>
 <meta name="theme-color" content="<%= theme.background %>">
-<link rel="stylesheet" href="/assets/styles.css">
+<link rel="stylesheet" href="/assets/styles.css?v=<%= version %>">
 </head>
 <body>
 
@@ -16,27 +16,19 @@
 <div class="auth">
 
   <aside class="auth__aside">
-    <a class="auth__head" href="/" aria-label="Back to home">
-      <svg aria-hidden="true" focusable="false" class="brand__mark"><use href="#i-logo"></use></svg>
-      <div>
-        <div class="brand__name">CLIP<span>VAULT</span></div>
-        <div class="brand__sub"><%= instance %> instance · v0.1</div>
-      </div>
-    </a>
+    <%- include('partials/brand') %>
 
     <div class="auth__figure">
-      <h2 class="page-title">Your group's clips,<br>kept at home.</h2>
-      <p class="dim mt3">A simple uploader for game captures: drop a file, share a link,
-        that's it.</p>
+      <div class="instance"><svg aria-hidden="true"><use href="#i-invader"></use></svg><%= instance %></div>
+      <h2 class="page-title">Your best plays,<br>kept at home.</h2>
 
       <% if (showcase.length) { %>
       <div class="flex mt4">
         <% showcase.forEach(function (clip) { %>
-        <a class="thumb thumb--hoverable" href="/c/<%= clip.slug %>" style="width:150px;border:1px solid var(--border);border-radius:2px" title="<%= clip.title %>">
+        <a class="thumb" href="/c/<%= clip.slug %>" title="<%= clip.title %>">
           <% if (clip.thumb_path) { %>
           <img class="thumb__img" src="/media/<%= clip.slug %>/thumb" alt="<%= clip.title %>" loading="lazy">
           <% } %>
-          <span class="thumb__code">#<%= String(clip.code).padStart(4, '0') %></span>
           <span class="thumb__dur"><%= fmt.duration(clip.duration_s) %></span>
         </a>
         <% }); %>
@@ -58,10 +50,9 @@
   <main class="auth__main" id="contenu">
 
     <div class="auth__card">
-      <div class="rule-label"><span>Sign in</span></div>
+      <svg class="brand__mark" aria-hidden="true"><use href="#i-logo"></use></svg>
       <h1 class="section-title">Sign in to <%= instance %></h1>
-      <p class="dim">Authentication goes through Authentik (OpenID Connect).
-        ClipVault never stores a password.</p>
+      <p class="dim">Sign in to upload clips and watch members-only videos.</p>
 
       <% if (error) { %>
       <div class="alert" role="alert">

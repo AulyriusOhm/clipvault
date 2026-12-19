@@ -25,6 +25,8 @@ export async function pageRoutes(app: FastifyInstance): Promise<void> {
       search: (q.q ?? "").trim(),
       game: q.game ?? "",
       tag: q.tag ?? "",
+      date: q.date ?? "",
+      duration: q.duration ?? "",
       sort: q.sort ?? "recent",
       page,
       perPage: PER_PAGE,
@@ -42,7 +44,7 @@ export async function pageRoutes(app: FastifyInstance): Promise<void> {
       page,
       perPage: PER_PAGE,
       query: options,
-      hasFilters: Boolean(options.search || options.game || options.tag),
+      hasFilters: Boolean(options.search || options.game || options.tag || options.date || options.duration),
     });
   });
 

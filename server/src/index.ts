@@ -8,6 +8,7 @@ import session from "@fastify/session";
 import fastifyStatic from "@fastify/static";
 import view from "@fastify/view";
 import ejs from "ejs";
+import pkg from "../package.json" with { type: "json" };
 import { currentUser } from "./auth.ts";
 import { config } from "./config.ts";
 import { baseContext } from "./context.ts";
@@ -57,7 +58,7 @@ await app.register(view, {
   engine: { ejs },
   root: path.join(config.root, "templates"),
   viewExt: "ejs",
-  defaultContext: { fmt, config },
+  defaultContext: { fmt, config, version: pkg.version },
 });
 
 app.addHook("onSend", async (request, reply, payload) => {

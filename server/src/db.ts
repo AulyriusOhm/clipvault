@@ -195,6 +195,8 @@ export interface ListOptions {
   search: string;
   game: string;
   tag: string;
+  date: string;
+  duration: string;
   sort: string;
   page: number;
   perPage: number;
@@ -226,16 +228,25 @@ export function listClips(options: ListOptions): { clips: Clip[]; total: number 
     where.push("EXISTS (SELECT 1 FROM clip_tags ct JOIN tags t ON t.id = ct.tag_id WHERE ct.clip_id = c.id AND t.name = ?)");
     params.push(options.tag);
   }
+  if (["7", "30", "365"].includes(options.date)) {
+    where.push("c.created_at >= datetime('now', ?)");
+    params.push(`-${options.date} days`);
+  }
+  if (options.duration === "short") where.push("c.duration_s < 60");
+  if (options.duration === "mid") where.push("c.duration_s BETWEEN 60 AND 180");
+  if (options.duration === "long") where.push("c.duration_s > 180");
   if (options.search) {
-    where.push("(c.title LIKE ? OR g.name LIKE ? OR c.description LIKE ?)");
+    where.push(`(c.title LIKE ? OR g.name LIKE ? OR c.description LIKE ? OR u.username LIKE ? OR
+      EXISTS (SELECT 1 FROM clip_tags ct JOIN tags t ON t.id = ct.tag_id WHERE ct.clip_id = c.id AND t.name LIKE ?))`);
     const like = `%${options.search}%`;
-    params.push(like, like, like);
+    params.push(like, like, like, like, like);
   }
 
   const clause = where.join(" AND ");
   const total = (
     db
-      .prepare(`SELECT COUNT(*) AS n FROM clips c LEFT JOIN games g ON g.id = c.game_id WHERE ${clause}`)
+      .prepare(`SELECT COUNT(*) AS n FROM clips c LEFT JOIN games g ON g.id = c.game_id
+       LEFT JOIN users u ON u.id = c.uploader_id WHERE ${clause}`)
       .get(...params) as { n: number }
   ).n;
 
@@ -249,7 +260,7 @@ export function listClips(options: ListOptions): { clips: Clip[]; total: number 
          LEFT JOIN games g ON g.id = c.game_id
          LEFT JOIN users u ON u.id = c.uploader_id
         WHERE ${clause}
-        ORDER BY ${SORTS[options.sort] ?? SORTS.recent}
+        ORDER BY ${Object.hasOwn(SORTS, options.sort) ? SORTS[options.sort] : SORTS.recent}, c.id DESC
         LIMIT ? OFFSET ?`,
     )
     .all(...params, options.perPage, (options.page - 1) * options.perPage) as Clip[];

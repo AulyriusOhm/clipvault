@@ -1,4 +1,4 @@
-<%- include('partials/shell-start', { title: title, active: 'library' }) %>
+<%- include('partials/shell-start') %>
 
     <header class="topbar">
       <div>
@@ -33,7 +33,7 @@
                 <span class="field__hint">90 characters maximum</span>
               </div>
 
-              <div class="form-grid mt4">
+              <div class="clip-fields mt4">
                 <div class="field">
                   <label for="game">Game</label>
                   <input class="input" id="game" name="game" type="text" value="<%= clip.game_name || '' %>" list="jeux">
@@ -83,9 +83,7 @@
                 <% } %>
               </div>
               <p class="mono mt3">The video file itself cannot be replaced: delete the clip and upload a corrected version.</p>
-              <form method="post" action="/clips/<%= clip.slug %>/delete" onsubmit="return confirm('Permanently delete this clip and its derivatives?')">
-                <button class="btn btn--danger btn--sm" type="submit"><svg aria-hidden="true" focusable="false" class="ic ic--sm"><use href="#i-trash"></use></svg>Delete clip</button>
-              </form>
+              <button form="delete" class="btn btn--danger btn--sm mt3" type="submit"><svg aria-hidden="true" class="ic ic--sm"><use href="#i-trash"></use></svg>Delete clip</button>
             </div>
           </section>
         </div>
@@ -120,13 +118,14 @@
                        value="<%= clip.share_expires ? Math.max(0, Math.ceil((new Date(clip.share_expires.replace(' ', 'T') + 'Z').getTime() - Date.now()) / 86400000)) : 0 %>">
                 <span class="field__hint">in days — 0 = no expiry</span>
               </div>
-              <p class="mono mt4 faint">The “Save” button in the left column also applies the visibility.</p>
+              <p class="mono mt4 faint">Save applies to both metadata and visibility.</p>
             </div>
           </section>
         </div>
 
       </div>
       </form>
+      <form method="post" id="delete" action="/clips/<%= clip.slug %>/delete" data-delete></form>
     </div>
 
 <script src="/assets/tags.js" defer></script>

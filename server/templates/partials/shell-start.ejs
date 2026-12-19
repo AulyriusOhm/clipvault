@@ -5,63 +5,40 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title><%= title %></title>
 <meta name="theme-color" content="<%= theme.background %>">
-<link rel="stylesheet" href="/assets/styles.css">
+<link rel="stylesheet" href="/assets/styles.css?v=<%= version %>">
+<script defer src="/assets/shell.js"></script>
 </head>
 <body>
-
 <a class="skip" href="#contenu">Skip to content</a>
-
 <%- include('sprite') %>
-
+<% const library = typeof query !== 'undefined'; %>
 <div class="app">
-
-  <aside class="sidebar">
-    <a class="brand" href="/" aria-label="Back to home">
-      <svg aria-hidden="true" focusable="false" class="brand__mark"><use href="#i-logo"></use></svg>
-      <div>
-        <div class="brand__name">CLIP<span>VAULT</span></div>
-        <div class="brand__sub"><%= instance %> · v0.1</div>
-      </div>
-    </a>
-
-    <nav class="nav">
-      <a class="nav__item<%= active === 'library' ? ' is-active' : '' %>"<%= active === 'library' ? ' aria-current="page"' : '' %> href="/library"><svg aria-hidden="true" focusable="false" class="ic"><use href="#i-film"></use></svg><span>Library</span></a>
-      <a class="nav__item<%= active === 'upload' ? ' is-active' : '' %>"<%= active === 'upload' ? ' aria-current="page"' : '' %> href="/upload"><svg aria-hidden="true" focusable="false" class="ic"><use href="#i-upload"></use></svg><span>Upload</span></a>
-      <% if (user && user.role === 'admin') { %>
-      <a class="nav__item<%= active === 'admin' ? ' is-active' : '' %>"<%= active === 'admin' ? ' aria-current="page"' : '' %> href="/admin"><svg aria-hidden="true" focusable="false" class="ic"><use href="#i-sliders"></use></svg><span>Settings</span></a>
-      <% } %>
-    </nav>
-
-    <div class="sidebar__section">
-      <div class="rule-label"><span>Games</span></div>
-      <ul class="game-list">
-        <% games.slice(0, 6).forEach(function (game) { %>
-        <li><a href="/library?game=<%= game.slug %>"><span><%= game.name %></span><span class="num"><%= game.count %></span></a></li>
-        <% }); %>
-        <% if (games.length > 6) { %>
-        <li><a href="/library"><span class="faint">+ <%= games.length - 6 %> more game<%= games.length - 6 > 1 ? 's' : '' %></span><span class="num"><%= games.slice(6).reduce(function (n, g) { return n + g.count; }, 0) %></span></a></li>
+  <header class="mast">
+    <nav class="wrap" aria-label="Main">
+      <%- include('brand') %>
+      <form class="search" method="get" action="/library" role="search" id="search">
+        <button type="submit" aria-label="Search"><svg class="ic" aria-hidden="true"><use href="#i-search"></use></svg></button>
+        <input type="search" name="q" value="<%= library ? query.search : '' %>" placeholder="Search clips, games, players…" aria-label="Search clips, games, players or tags" aria-keyshortcuts="/">
+        <kbd>/</kbd>
+      </form>
+      <div class="account">
+        <a class="btn btn--primary" href="/upload" aria-label="Upload clip"><svg aria-hidden="true" class="ic"><use href="#i-plus"></use></svg><span>Upload clip</span></a>
+        <% if (user && user.role === 'admin') { %>
+        <a class="settings" href="/admin" <% if (currentUrl === '/admin') { %>aria-current="page"<% } %> aria-label="Settings" title="Settings"><svg class="ic" aria-hidden="true"><use href="#i-gear"></use></svg></a>
         <% } %>
-      </ul>
-    </div>
-
-    <div class="sidebar__foot">
-      <% if (user) { %>
-      <div class="userchip">
-        <svg aria-hidden="true" focusable="false" class="ic ic--sm"><use href="#i-user"></use></svg>
-        <span class="name"><%= user.username %></span>
-        <span class="num"><%= user.role %></span>
-        <form method="post" action="/auth/logout">
-          <button class="btn btn--icon btn--sm btn--ghost" aria-label="Sign out"><svg aria-hidden="true" focusable="false" class="ic ic--sm"><use href="#i-x"></use></svg></button>
-        </form>
+        <% if (user) { %>
+        <details class="profile">
+          <summary aria-label="Account: <%= user.username %>"><%- include('avatar', { userId: user.id }) %><svg class="ic ic--sm" aria-hidden="true"><use href="#i-chev-down"></use></svg></summary>
+          <div class="menu">
+            <strong><%= user.username %></strong><span class="dim"><%= user.role %> · <%= instance %></span>
+            <a href="/library">Library</a>
+            <form method="post" action="/auth/logout"><button type="submit">Sign out</button></form>
+          </div>
+        </details>
+        <% } else { %>
+        <a class="btn" href="/login">Sign in</a>
+        <% } %>
       </div>
-      <% } else { %>
-      <a class="userchip" href="/login">
-        <svg aria-hidden="true" focusable="false" class="ic ic--sm"><use href="#i-lock"></use></svg>
-        <span class="name">Sign in</span>
-        <span class="num">SSO</span>
-      </a>
-      <% } %>
-    </div>
-  </aside>
-
-  <main class="main" id="contenu">
+    </nav>
+  </header>
+  <main class="main wrap" id="contenu">
