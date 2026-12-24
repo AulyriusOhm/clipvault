@@ -60,13 +60,6 @@ export function requireUser(request: FastifyRequest, reply: FastifyReply, done: 
   done();
 }
 
-/** Prevents session fixation: the sid changes at sign-in time. */
-export function regenerateSession(request: FastifyRequest): Promise<void> {
-  return new Promise((resolve, reject) => {
-    request.session.regenerate((error?: Error) => (error ? reject(error) : resolve()));
-  });
-}
-
 export function devSignIn(request: FastifyRequest): User {
   const subject = "dev:kael_";
   const existing = findBySubject(subject);
@@ -197,7 +190,6 @@ export async function completeLogin(request: FastifyRequest, code: string, state
       }
       user = createUser(info.sub, username, displayName, role);
       redeemInvite(invite.token, user.id);
-      delete request.session.inviteToken;
     } else {
       user = createUser(info.sub, username, displayName, role);
     }
@@ -207,6 +199,7 @@ export async function completeLogin(request: FastifyRequest, code: string, state
     user = findBySubject(info.sub);
   }
 
+  delete request.session.inviteToken;
   delete request.session.oidcState;
   delete request.session.oidcNonce;
   delete request.session.oidcVerifier;

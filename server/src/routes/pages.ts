@@ -1,19 +1,12 @@
 import type { FastifyInstance } from "fastify";
 import { requireUser } from "../auth.ts";
 import { baseContext } from "../context.ts";
-import { getClip, incrementViews, listClips, listJobs, suggestedClips } from "../db.ts";
+import { canManage, canWatch, linkExpired } from "../access.ts";
+import { getClip, incrementViews, listClips, listJobs, suggestedClips, viewStats } from "../db.ts";
+import { playbackOptions } from "../video.ts";
+import { uploadLimitBytes } from "../limits.ts";
 
 const PER_PAGE = 12;
-
-function visibleTo(clip: { visibility: string; share_expires: string | null }, userId?: number): boolean {
-  if (clip.visibility === "members") {
-    return Boolean(userId);
-  }
-  if (clip.visibility === "link" && clip.share_expires) {
-    return new Date(`${clip.share_expires.replace(" ", "T")}Z`).getTime() > Date.now();
-  }
-  return true;
-}
 
 export async function pageRoutes(app: FastifyInstance): Promise<void> {
   app.get("/", async (_request, reply) => reply.redirect("/library"));
@@ -65,12 +58,22 @@ export async function pageRoutes(app: FastifyInstance): Promise<void> {
         ],
       });
     }
-    if (!visibleTo(clip, request.user?.id)) {
+    if (!canWatch(clip, request.user)) {
+      if (linkExpired(clip)) return reply.redirect(`/c/${slug}`);
       return reply.redirect(`/login?next=${encodeURIComponent(`/watch/${slug}`)}`);
     }
-    incrementViews(clip.id);
+    if (request.method === "GET") {
+      incrementViews(clip.id, "watch");
+      clip.views++;
+    }
+    const manage = canManage(clip, request.user);
     return reply.view("watch.ejs", {
       ...baseContext(request),
+      ...playbackOptions(clip),
+      manage,
+      expired: linkExpired(clip),
+      analytics: manage ? viewStats(clip.id) : null,
+      cutError: (request.query as Record<string, string>).cutError,
       title: `${clip.title} — ClipVault`,
       clip,
       suggested: suggestedClips(clip.game_id, clip.id, request.user?.id, 4),
@@ -94,7 +97,7 @@ export async function pageRoutes(app: FastifyInstance): Promise<void> {
     if (clip.visibility === "members" && !request.user) {
       return reply.redirect(`/login?next=${encodeURIComponent(`/c/${slug}`)}`);
     }
-    if (!visibleTo(clip, request.user?.id)) {
+    if (linkExpired(clip) || !canWatch(clip, request.user)) {
       reply.code(410);
       return reply.view("error.ejs", {
         ...baseContext(request),
@@ -105,9 +108,13 @@ export async function pageRoutes(app: FastifyInstance): Promise<void> {
         actions: [{ href: "/library", label: "View the library" }],
       });
     }
-    incrementViews(clip.id);
+    if (request.method === "GET") {
+      incrementViews(clip.id, "share");
+      clip.views++;
+    }
     return reply.view("share.ejs", {
       ...baseContext(request),
+      ...playbackOptions(clip),
       title: `${clip.title} — ClipVault`,
       clip,
       suggested: suggestedClips(clip.game_id, clip.id, request.user?.id, 4),
@@ -119,6 +126,7 @@ export async function pageRoutes(app: FastifyInstance): Promise<void> {
       ...baseContext(request),
       title: "Upload — ClipVault",
       jobs: listJobs(request.user!),
+      uploadLimitBytes: uploadLimitBytes(),
       error: (request.query as Record<string, string | undefined>).error,
     });
   });

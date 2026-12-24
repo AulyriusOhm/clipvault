@@ -24,5 +24,9 @@
       </div>
     </div>
   </a>
+  <% if (linkExpired(clip)) { %>
+  <span class="tag tag--accent">Link expired</span>
+  <% } else { %>
   <button type="button" class="quick-copy" data-copy="<%= baseUrl %>/c/<%= clip.slug %>" title="Copy link" aria-label="Copy link to <%= clip.title %>"><svg class="ic" aria-hidden="true"><use href="#i-link"></use></svg></button>
+  <% } %>
 </article>

@@ -4,6 +4,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { baseContext } from "../context.ts";
 import { config } from "../config.ts";
 import { bytes } from "../format.ts";
+import { uploadLimitBytes } from "../limits.ts";
 import { DEFAULT_THEME, THEMES } from "../theme.ts";
 import {
   createInvite,
@@ -64,7 +65,7 @@ function storageUsage(): { free: string; total: string; percent: number; saturat
   const free = Number(stats.bavail) * Number(stats.bsize);
   const total = Number(stats.blocks) * Number(stats.bsize);
   const percent = total > 0 ? Math.round(((total - free) / total) * 100) : 0;
-  return { free: bytes(free), total: bytes(total), percent, saturated: free < config.maxUploadBytes };
+  return { free: bytes(free), total: bytes(total), percent, saturated: free < uploadLimitBytes() };
 }
 
 export async function adminRoutes(app: FastifyInstance): Promise<void> {
@@ -85,12 +86,17 @@ export async function adminRoutes(app: FastifyInstance): Promise<void> {
 
   app.post("/admin/settings", { preHandler: requireAdmin }, async (request, reply) => {
     const body = request.body as Record<string, string | undefined>;
+    const maxGb = Number(body.max_upload_gb ?? getSettings().max_upload_gb);
+    const days = Number(body.link_expiry_days ?? 0);
+    if (!(maxGb > 0 && maxGb <= 64) || !Number.isInteger(days) || days < 0 || days > 365) {
+      return reply.redirect("/admin?error=Invalid%20file%20size%20or%20expiry");
+    }
     saveSettings({
       instance_name: (body.instance_name ?? "").trim(),
       default_visibility: ["link", "members", "public"].includes(body.default_visibility ?? "") ? body.default_visibility! : "link",
-      link_expiry_days: String(Math.max(0, Number(body.link_expiry_days ?? 0) || 0)),
+      link_expiry_days: String(days),
       invite_only: body.invite_only === "on" ? "true" : "false",
-      max_upload_gb: String(Math.max(1, Number(body.max_upload_gb ?? 4) || 4)),
+      max_upload_gb: String(maxGb),
       theme: THEMES.some((t) => t.key === body.theme) ? body.theme! : DEFAULT_THEME,
       public_url: normaliseUrl(body.public_url),
       default_tags: normaliseTags(body.default_tags),

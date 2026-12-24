@@ -20,7 +20,16 @@
     <div class="scrub" data-scrub role="slider" tabindex="0" aria-orientation="horizontal" aria-label="Progress" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100">
       <div class="scrub__fill" data-fill></div>
     </div>
+    <% if (qualities.length || encoding) { %>
+    <select class="player__quality" aria-label="Video quality" data-quality<% if (encoding) { %> data-encoding="/media/<%= clip.slug %>/qualities"<% } %>>
+      <option value="">Original</option>
+      <% for (const height of qualities) { %><option value="<%= height %>"><%= height %>p</option><% } %>
+      <% if (encoding) { %><option disabled>Preparing…</option><% } %>
+    </select>
+    <% } else { %>
     <span class="chip chip--sq"><%= clip.height %>p<%= Math.round(clip.fps) %></span>
+    <% } %>
     <button class="player__btn" type="button" data-fullscreen aria-label="Fullscreen"><svg aria-hidden="true" focusable="false" class="ic"><use href="#i-expand"></use></svg></button>
   </div>
+  <p class="player__error" role="alert" data-playback-error hidden>Unable to play this video in your browser.<% if (qualities.length || encoding) { %> Try a different quality.<% } %></p>
 </div>

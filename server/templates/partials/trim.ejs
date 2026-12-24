@@ -1,0 +1,26 @@
+<details class="panel trim" id="trim"<% if (cutError) { %> open<% } %>>
+  <summary class="flex flex--between"><span class="section-title">Create excerpt</span><svg aria-hidden="true" class="ic"><use href="#i-chev-down"></use></svg></summary>
+  <form class="mt4" method="post" action="/clips/<%= clip.slug %>/trim" data-trim>
+    <% if (cutError) { %><p role="alert" class="alert mb4"><%= cutError %></p><% } %>
+    <p class="dim">Choose up to 5 minutes. The original stays untouched. The new clip will be visible to all instance members.</p>
+    <div class="field mt4">
+      <label for="cut-title">Excerpt title</label>
+      <input id="cut-title" name="title" class="input" required maxlength="80" value="<%= clip.title.slice(0, 70) %> — excerpt">
+    </div>
+    <% const last = Math.floor(clip.duration_s * 1000) / 1000; %>
+    <div class="form-grid mt4">
+      <% for (const point of ['start', 'end']) { %>
+      <div class="field">
+        <label for="cut-<%= point %>"><%= point === 'start' ? 'Start' : 'End' %> (seconds)</label>
+        <input class="input" id="cut-<%= point %>" name="<%= point %>" type="number" min="0" max="<%= last %>" step="0.001" value="<%= point === 'start' ? 0 : Math.min(last, 30) %>" required>
+        <button type="button" class="btn btn--sm" data-mark="<%= point %>">Use current time</button>
+      </div>
+      <% } %>
+    </div>
+    <div class="row-actions mt4">
+      <button class="btn btn--primary" type="submit">Save excerpt</button>
+      <button class="btn" type="button" data-preview>Preview</button>
+      <output class="num" data-selection aria-live="polite"></output>
+    </div>
+  </form>
+</details>

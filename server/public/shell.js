@@ -26,7 +26,7 @@ document.addEventListener('keydown', (event) => {
 });
 
 document.addEventListener('click', (event) => {
-  document.querySelectorAll('details[open]').forEach((menu) => {
+  document.querySelectorAll('details[open]:has(.menu)').forEach((menu) => {
     if (!menu.contains(event.target)) menu.open = false;
   });
 });

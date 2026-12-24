@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 try {
-  process.loadEnvFile(path.resolve(import.meta.dirname, "..", ".env"));
+  if (process.env.NODE_ENV !== "test") process.loadEnvFile(path.resolve(import.meta.dirname, "..", ".env"));
 } catch {
   /* no .env: everything comes from the environment */
 }
@@ -17,7 +17,11 @@ function required(name: string): string {
 }
 
 const root = path.resolve(import.meta.dirname, "..");
-const dataDir = path.join(root, "data");
+const dataDir = path.resolve(process.env.DATA_DIR || path.join(root, "data"));
+const maxUploadGb = Number(process.env.MAX_UPLOAD_GB ?? 4);
+if (!Number.isFinite(maxUploadGb) || maxUploadGb <= 0 || maxUploadGb > 64) {
+  throw new Error("MAX_UPLOAD_GB must be greater than 0 and at most 64");
+}
 
 function sessionSecret(): string {
   if (process.env.SESSION_SECRET) {
@@ -81,9 +85,9 @@ export const config = {
   instanceName: process.env.INSTANCE_NAME ?? "La Tanière",
   baseUrl: process.env.BASE_URL ?? "http://localhost:8099",
   dataDir,
-  mediaDir: process.env.MEDIA_DIR ? path.resolve(process.env.MEDIA_DIR) : path.join(root, "data", "media"),
-  dbFile: path.join(root, "data", "clipvault.db"),
-  maxUploadBytes: Number(process.env.MAX_UPLOAD_GB ?? 4) * 1024 * 1024 * 1024,
+  mediaDir: process.env.MEDIA_DIR ? path.resolve(process.env.MEDIA_DIR) : path.join(dataDir, "media"),
+  dbFile: path.join(dataDir, "clipvault.db"),
+  maxUploadBytes: Math.floor(maxUploadGb * 1024 ** 3),
   sessionSecret: sessionSecret(),
   auth:
     authMode === "dev"

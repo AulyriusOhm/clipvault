@@ -58,6 +58,14 @@ db.exec(`
     updated_at    TEXT
   );
 
+  CREATE TABLE IF NOT EXISTS daily_views (
+    clip_id INTEGER NOT NULL REFERENCES clips(id) ON DELETE CASCADE,
+    day TEXT NOT NULL,
+    watch INTEGER NOT NULL DEFAULT 0,
+    share INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (clip_id, day)
+  );
+
   CREATE TABLE IF NOT EXISTS clip_tags (
     clip_id INTEGER NOT NULL REFERENCES clips(id) ON DELETE CASCADE,
     tag_id  INTEGER NOT NULL REFERENCES tags(id) ON DELETE CASCADE,
@@ -335,8 +343,26 @@ export function stats(viewerId?: number): { clips: number; games: number; member
   return row;
 }
 
-export function incrementViews(id: number): void {
+export const incrementViews = db.transaction((id: number, source: "watch" | "share") => {
   db.prepare("UPDATE clips SET views = views + 1 WHERE id = ?").run(id);
+  db.prepare(`INSERT INTO daily_views (clip_id, day, watch, share) VALUES (?, date('now'), ?, ?)
+    ON CONFLICT(clip_id, day) DO UPDATE SET watch = watch + excluded.watch, share = share + excluded.share`)
+    .run(id, Number(source === "watch"), Number(source === "share"));
+});
+
+export function viewStats(id: number) {
+  const rows = db.prepare(`SELECT day, watch, share FROM daily_views
+    WHERE clip_id = ? AND day >= date('now', '-29 days') ORDER BY day`)
+    .all(id) as { day: string; watch: number; share: number }[];
+  const today = Date.now();
+  const week = Array.from({ length: 7 }, (_, index) => {
+    const day = new Date(today - (6 - index) * 86_400_000).toISOString().slice(0, 10);
+    const row = rows.find((item) => item.day === day);
+    return { day, count: row ? row.watch + row.share : 0 };
+  });
+  const watch = rows.reduce((sum, row) => sum + row.watch, 0);
+  const share = rows.reduce((sum, row) => sum + row.share, 0);
+  return { week, watch, share };
 }
 
 export function softDelete(id: number): void {
@@ -373,23 +399,40 @@ export function recordJob(
   ownerId?: number,
   clipId?: number,
 ): void {
-  db.prepare(
+  const result = db.prepare(
     `INSERT INTO jobs (id, filename, state, pct, detail, owner_id, clip_id) VALUES (?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(id) DO UPDATE SET state = excluded.state, pct = excluded.pct, detail = excluded.detail,
-                                   owner_id = COALESCE(excluded.owner_id, jobs.owner_id),
-                                   clip_id = COALESCE(excluded.clip_id, jobs.clip_id)`,
+                                   clip_id = COALESCE(excluded.clip_id, jobs.clip_id)
+       WHERE jobs.owner_id IS excluded.owner_id AND jobs.state IN ('queued', 'running')`,
   ).run(id, filename, state, pct, detail, ownerId ?? null, clipId ?? null);
+  if (!result.changes) throw new Error("Job already finished or owned by another user");
 }
 
-export function listJobs(viewer: { id: number; role: string }, limit = 6): { id: string; filename: string; state: string; pct: number; detail: string }[] {
-  const all = viewer.role === "admin";
+export interface Job {
+  id: string;
+  filename: string;
+  state: string;
+  pct: number;
+  detail: string;
+  slug: string | null;
+  visibility: string | null;
+}
+
+export function listJobs(viewer: { id: number; role: string }, limit = 8, jobId?: string): Job[] {
   return db
     .prepare(
-      `SELECT id, filename, state, pct, detail FROM jobs
-        WHERE ? = 1 OR owner_id IS NULL OR owner_id = ?
-        ORDER BY created_at DESC LIMIT ?`,
+      `SELECT j.id, j.filename, j.state, j.pct,
+              CASE WHEN j.state = 'done' AND c.id IS NULL THEN 'Clip unavailable'
+                   WHEN j.detail LIKE 'clip published · /watch/%' THEN 'Clip published'
+                   ELSE j.detail END AS detail, c.slug, c.visibility
+         FROM jobs j
+         LEFT JOIN clips c ON c.id = j.clip_id AND c.uploader_id = j.owner_id AND j.state = 'done'
+              AND c.deleted_at IS NULL AND (c.visibility IN ('members', 'public') OR
+                   (c.visibility = 'link' AND (c.share_expires IS NULL OR datetime(c.share_expires) > datetime('now'))))
+        WHERE j.owner_id = ? OR ? = 1
+        ORDER BY (j.id = ?) DESC, j.created_at DESC, j.rowid DESC LIMIT ?`,
     )
-    .all(all ? 1 : 0, viewer.id, limit) as { id: string; filename: string; state: string; pct: number; detail: string }[];
+    .all(viewer.id, viewer.role === "admin" ? 1 : 0, jobId ?? null, limit) as Job[];
 }
 
 export function ensureDir(dir: string): void {
@@ -407,7 +450,7 @@ export const DEFAULT_SETTINGS = {
   default_visibility: "link",
   link_expiry_days: "0",
   invite_only: "false",
-  max_upload_gb: "4",
+  max_upload_gb: String(config.maxUploadBytes / 1024 ** 3),
 } as const;
 
 export type SettingKey = keyof typeof DEFAULT_SETTINGS;

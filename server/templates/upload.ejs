@@ -1,9 +1,10 @@
 <%- include('partials/shell-start') %>
+<link rel="stylesheet" href="/assets/upload.css?v=<%= version %>">
 
     <header class="topbar">
       <div>
         <h1 class="page-title">Upload clip</h1>
-        <p class="page-sub">mp4, mkv, mov, webm · limit <%= Math.round(config.maxUploadBytes / 1024 ** 3) %> GB per file</p>
+        <p class="page-sub">MP4, MKV, MOV, WebM · <%= fmt.bytes(uploadLimitBytes) %> per file</p>
       </div>
       <div class="topbar__actions">
         <a class="btn" href="/library"><svg aria-hidden="true" focusable="false" class="ic ic--sm"><use href="#i-film"></use></svg>Library</a>
@@ -12,14 +13,7 @@
 
     <div class="content">
 
-      <% if (error) { %>
-      <div class="alert mb4" role="alert">
-        <svg aria-hidden="true" focusable="false" class="ic"><use href="#i-alert"></use></svg>
-        <div><p><strong>Upload rejected</strong> — <%= error %></p></div>
-      </div>
-      <% } %>
-
-      <form method="post" action="/upload" enctype="multipart/form-data">
+      <form id="upload-form" method="post" action="/upload" enctype="multipart/form-data" data-limit="<%= uploadLimitBytes %>" data-limit-label="<%= fmt.bytes(uploadLimitBytes) %>">
       <div class="upload-cols">
 
         <div class="stack">
@@ -29,7 +23,7 @@
               <svg aria-hidden="true" focusable="false" class="ic ic--lg"><use href="#i-upload"></use></svg>
               <span class="section-title" aria-live="polite">Drop a clip or click to browse</span>
               <span class="dim">We’ll generate a thumbnail from your video.</span>
-              <input id="fichier" type="file" name="file" accept=".mp4,.mkv,.mov,.webm,video/*" required>
+              <input id="fichier" type="file" name="file" accept=".mp4,.mkv,.mov,.webm" required>
             </label>
           </section>
 
@@ -44,14 +38,14 @@
               <div class="clip-fields mt4">
                 <div class="field">
                   <label for="jeu">Game</label>
-                  <input class="input" id="jeu" type="text" name="game" list="jeux" placeholder="VALORANT">
+                  <input class="input" id="jeu" type="text" name="game" maxlength="100" list="jeux" placeholder="VALORANT">
                   <datalist id="jeux">
                     <% games.forEach(function (game) { %><option value="<%= game.name %>"><% }); %>
                   </datalist>
                 </div>
                 <div class="field">
                   <label for="tags">Tags</label>
-                  <input class="input" id="tags" type="text" name="tags" value="<%= settings.default_tags %>" placeholder="clutch, ace, ranked">
+                  <input class="input" id="tags" type="text" name="tags" maxlength="1000" value="<%= settings.default_tags %>" placeholder="clutch, ace, ranked">
                   <span class="field__hint">comma-separated<% if (settings.default_tags) { %> — the instance default tags are pre-filled<% } %></span>
                   <div class="tag-palette" data-tag-palette="tags">
                     <% tagPalette.forEach(function (tag) { %>
@@ -64,7 +58,7 @@
               </div>
               <div class="field mt4">
                 <label for="description">Description</label>
-                <textarea class="textarea" id="description" name="description" rows="3" placeholder="Clip context, round, settings…"></textarea>
+                <textarea class="textarea" id="description" name="description" maxlength="4000" rows="3" placeholder="Clip context, round, settings…"></textarea>
               </div>
             </div>
           </section>
@@ -76,7 +70,7 @@
             <div class="panel">
               <div class="radio-list">
                 <label class="radio">
-                  <input type="radio" name="visibility" value="link"<%= settings.default_visibility === 'link' ? ' checked' : '' %>>
+                  <input type="radio" name="visibility" required value="link"<%= settings.default_visibility === 'link' ? ' checked' : '' %>>
                   <svg aria-hidden="true" focusable="false" class="ic ic--sm"><use href="#i-lock"></use></svg>
                   <span>Link access</span>
                   <span class="num">unlisted</span>
@@ -95,30 +89,45 @@
                 </label>
               </div>
               <div class="row-actions mt5">
-                <button class="btn btn--primary" type="submit"><svg aria-hidden="true" focusable="false" class="ic ic--sm"><use href="#i-check"></use></svg>Upload clip</button>
+                <button class="btn btn--primary" type="submit"><svg aria-hidden="true" focusable="false" class="ic ic--sm"><use href="#i-upload"></use></svg>Upload clip</button>
+                <button class="btn btn--ghost" id="cancel-upload" type="button" hidden>Cancel</button>
               </div>
+              <div id="transfer" class="mt4" hidden>
+                <label for="transfer-progress" class="flex flex--between">Sending file <span class="num"></span></label>
+                <progress id="transfer-progress" max="100"></progress>
+              </div>
+              <p class="alert mt3" id="upload-error" role="alert"<%= error ? '' : ' hidden' %>><%= error %></p>
             </div>
           </section>
 
           <section>
-            <div class="rule-label"><span>Queue — <%= jobs.length %> file<%= jobs.length === 1 ? '' : 's' %></span></div>
-            <div class="panel" aria-live="polite" aria-label="Upload queue">
-              <% if (!jobs.length) { %>
-              <p class="dim">No uploads yet. The first clip will appear here with its progress.</p>
-              <% } %>
-              <% jobs.forEach(function (job) { %>
-              <div class="qitem">
-                <div class="qitem__icon"><svg aria-hidden="true" focusable="false" class="ic"><use href="#i-film"></use></svg></div>
-                <div>
-                  <div class="flex flex--between">
-                    <span class="qitem__name"><%= job.filename %></span>
-                    <span class="badge<%= job.state === 'done' ? ' badge--ok' : job.state === 'failed' ? ' badge--err' : job.state === 'running' ? ' badge--run' : '' %>"><%= job.state === 'done' ? 'Done' : job.state === 'failed' ? 'Failed' : job.state === 'running' ? 'Running' : 'Queued' %></span>
-                  </div>
-                  <div class="qitem__meta"><%= job.detail %></div>
-                  <div class="progress" role="progressbar" aria-valuenow="<%= job.pct %>" aria-valuemin="0" aria-valuemax="100" aria-label="Uploading <%= job.filename %> — <%= job.pct %> %"><div class="progress__bar<%= job.state === 'done' ? ' progress__bar--ok' : job.state === 'failed' ? ' progress__bar--err' : '' %>" style="width:<%= job.pct %>%"></div></div>
+            <h2 class="rule-label">Queue <span id="queue-count" class="num"><%= jobs.length %></span></h2>
+            <p id="queue-error" class="alert mb4" role="alert" hidden></p>
+            <noscript><p class="dim mb4"><a href="/upload">Refresh the queue</a> to check for completed clips.</p></noscript>
+            <% function jobRow(job) { %>
+            <div class="qitem" data-job="<%= job.id %>" data-state="<%= job.state %>">
+              <div class="qitem__icon"><svg aria-hidden="true" class="ic"><use href="#i-film"></use></svg></div>
+              <div>
+                <div class="flex flex--between">
+                  <span class="qitem__name"><%= job.filename %></span>
+                  <span class="badge"><%= job.state %></span>
                 </div>
+                <div class="qitem__meta"><%= job.detail %><%= job.visibility === 'members' ? ' · Members only' : '' %></div>
+                <div class="progress" role="progressbar" aria-label="Processing clip" aria-valuenow="<%= job.pct %>"<%= job.state === 'running' && job.pct ? '' : ' hidden' %>><div class="progress__bar" style="width:<%= job.pct %>%"></div></div>
+                <% if (job.slug || !job.id) { %>
+                <div class="row-actions mt3">
+                  <a class="btn btn--sm"<% if (job.slug) { %> href="/watch/<%= job.slug %>"<% } %>><svg aria-hidden="true" class="ic ic--sm"><use href="#i-play"></use></svg>Watch</a>
+                  <button class="btn btn--sm" type="button"<% if (job.slug) { %> data-copy="<%= baseUrl %>/c/<%= job.slug %>"<% } %> hidden><svg aria-hidden="true" class="ic ic--sm"><use href="#i-link"></use></svg>Copy link</button>
+                  <% if (job.slug) { %><noscript><a class="btn btn--sm" href="/c/<%= job.slug %>">Share link</a></noscript><% } %>
+                </div>
+                <% } %>
               </div>
-              <% }); %>
+            </div>
+            <% } %>
+            <template id="job-template"><% jobRow({ pct: 0 }); %></template>
+            <div class="panel" aria-live="polite" aria-label="Upload queue">
+              <p id="queue-empty" class="dim"<%= jobs.length ? ' hidden' : '' %>>No uploads yet. Your clips will appear here as they’re processed.</p>
+              <div id="queue" data-base-url="<%= baseUrl %>"><% jobs.forEach(jobRow); %></div>
             </div>
           </section>
         </div>
@@ -129,5 +138,7 @@
     </div>
 
 <script src="/assets/tags.js" defer></script>
+<script src="/assets/copy.js" defer></script>
+<script src="/assets/upload.js?v=<%= version %>" defer></script>
 
 <%- include('partials/shell-end') %>

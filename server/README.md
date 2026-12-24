@@ -15,7 +15,9 @@ npm start              # http://localhost:8099
 ```
 
 For development: `npm run dev` (hot reload).
-`npm run build` runs a full `tsc --noEmit`.
+`npm run build` runs a full `tsc --noEmit`. `npm test` uses isolated temporary
+storage, a simulated OIDC provider and generated video. Use Node 22.18+ and
+`ffmpeg`/`ffprobe` with libvpx-vp9, libx264 and AAC. No production login needed.
 
 ## Configuration
 
@@ -27,7 +29,11 @@ Everything goes through environment variables (see `.env.example`).
 | `INSTANCE_NAME` | `La Tanière` | displayed name |
 | `AUTH_MODE` | `dev` | `dev` (local button) or `oidc` (Authentik) |
 | `SESSION_SECRET` | generated | ≥ 32 characters; otherwise written to `data/.session-secret` |
-| `MAX_UPLOAD_GB` | `4` | maximum size of a single upload |
+| `MAX_UPLOAD_GB` | `4` | initial limit per file in GB; a saved admin value takes precedence (up to 64 GB) |
+| `DATA_DIR` | `server/data` | SQLite and session key |
+| `MEDIA_DIR` | `DATA_DIR/media` | originals, thumbnails and playback copies; needs hard-link support |
+| `TRANSCODE` | `off` | optional H.264 playback copies: `off`, `cpu`, `nvenc`, `vaapi` |
+| `VAAPI_DEVICE` | `/dev/dri/renderD128` | render node for VA-API |
 | `OIDC_*` | — | required when `AUTH_MODE=oidc`; `OIDC_REDIRECT_URI` optional (derived from the `Host` header when absent) |
 
 ## Authentik (SSO)
@@ -90,7 +96,10 @@ account is created on first login when `invite_only` is active.
 | `GET /c/:slug` | public link, no account |
 | `GET /upload` | signed in |
 | `POST /upload` | signed in, `multipart/form-data` |
-| `GET /media/:slug/video` | `Range` supported, 206 |
+| `GET /media/:slug/video` | `Range` supported, 206; optional `?quality=720` or `?quality=480` |
+| `GET /media/:slug/qualities` | available heights and encoding status; same access as playback |
+| `GET /clips/:slug/edit`, `POST /clips/:slug` | author or admin: metadata, visibility and expiry |
+| `POST /clips/:slug/trim` | author or admin: `title`, `start` and `end` in seconds |
 | `GET /media/:slug/thumb` | JPEG |
 | `POST /clips/:slug/delete` | author or admin |
 | `GET /login`, `GET /auth/start`, `GET /auth/callback`, `POST /auth/logout` | — |
@@ -105,10 +114,57 @@ account is created on first login when `invite_only` is active.
 - `members` — restricted to signed-in accounts
 - `link` — unlisted, readable by anyone with the URL (`/c/:slug`)
 
+Existing link expiry is preserved when the edit field is blank, including after
+expiration. Enter a positive number of days to renew, or `0` to remove expiry.
+After expiration the author and administrators can still use the watch page;
+the share page returns HTTP 410.
+
+## Video and uploads
+
+The upload form shows browser transfer progress and the server processing stage.
+With `Accept: application/json`, a successful multipart `POST /upload` returns
+HTTP 202 with `{jobId}`. Check `GET /api/jobs?job=<id>` for `done` or `failed`.
+Without JavaScript the form redirects to the queue. A published original is ready
+immediately; optional background encodes do not hold up the share link.
+
+The player starts with the original. Enable `TRANSCODE=cpu` for additional
+H.264/AAC MP4 files (720p and 480p, never upscaled). The quality menu updates
+as new versions finish on the server. Switching keeps the playback position.
+Downloads default to the original. For existing clips and interrupted encodes:
+
+```sh
+TRANSCODE=cpu npm run transcode
+# or, with the service running and CPU selected explicitly:
+docker compose exec -T -e TRANSCODE=cpu clipvault npm run transcode
+```
+
+This command skips existing outputs. Plan for extra disk usage. Each server process
+runs one encoder at a time, with up to eight jobs including the active one. The CLI
+is a separate process: run it off-peak. A failed or skipped encode leaves the
+original intact. Restarting loses queued work; rerun the command to backfill.
+
+Use `nvenc` or `vaapi` only with a compatible FFmpeg build, drivers and an
+accessible device. For VA-API, map the render node into the container, grant its
+numeric group via `group_add` and install the matching driver. NVENC requires the
+NVIDIA container runtime, GPU access and video driver capabilities. The default
+Compose file grants no GPU access. Check the actual encoder with a sample video;
+there is no silent CPU fallback when a GPU encoder fails.
+
+**Create excerpt** on the watch page previews and exports 0.1–300 seconds as a
+new members-only MP4, owned by the requester. The source is not modified. Cuts
+use CPU when `TRANSCODE=off`, otherwise the selected encoder. Change visibility
+on the new clip's edit page if needed.
+
+**Views** counts successful GET page opens, including repeats, not completed plays
+or unique viewers. Authors and admins see 7 daily totals and 30-day watch/share
+counts (UTC). No viewer identifiers are stored in the daily counts. Lifetime
+counts are retained; there is no invented history for pre-0.3 views.
+
 ## Data
 
-Everything lives in `data/` (ignored by git): `clipvault.db`, `media/`,
-`.session-secret`. Backup = copy that folder.
+See [maintenance](MAINTENANCE.md) for `npm run backup -- <new-directory>`,
+restore instructions and `npm run cleanup` (dry run unless `--apply` is passed).
+Save the media volume even when it is mounted outside `data/`.
 
 ## Deployment (production)
 
@@ -187,7 +243,7 @@ zfs set refquota=150G POOL/subvol-<vmid>-disk-0   # pct set does not touch refqu
 ```
 
 `/admin` shows the real free space of the volume. An upload is refused with an
-explicit message when free space drops below `MAX_UPLOAD_GB`, to avoid an
+explicit message when free space drops below the effective upload limit, to avoid an
 `ENOSPC` in the middle of a write.
 
 ### Importing existing videos
@@ -212,10 +268,9 @@ copies): deleting them frees 5 GB whenever you like.
 
 ### Known limits of this deployment
 
-- one source file per clip, no transcoding: the 71 min / 4.3 GB clip is served
-  as is (playback through `Range`, so no full download)
-- imported titles come from filenames (`IMG 1090`, `2025.08.27 — 23.14`): there
-  is no metadata editing yet
+- original files use direct playback by default; enable optional transcoding
+  and run the backfill command for previously imported clips
+- imported titles come from filenames; the author or admin can edit them
 - no automated backup of `clipvault.db` (the container is not in a PBS job yet)
 
 ## CSRF: what protects you, and what does not
@@ -230,8 +285,10 @@ another origin, auto-submitted form to `/admin/invites`):
 
 `SameSite` reasons on the **site** (eTLD+1), so every subdomain of `lanro.eu`
 is trusted. An `onRequest` hook now rejects any writing method when the
-`Origin` header does not match the host of `public_url` / `BASE_URL` — about
-ten lines, no token, no form to modify.
+`Origin` header does not match the origin of `public_url` / `BASE_URL`
+(scheme, hostname and port). `Referrer-Policy: same-origin` keeps form POSTs
+working in Chromium without forwarding paths to third parties. Use the same
+origin in the browser as in the configuration, including during local testing.
 
 Without an `Origin` header (clients that do not send one), the request goes
 through: `SameSite` covers that case. Do not replace this check with CSRF
@@ -263,7 +320,7 @@ protocols, unprivileged container without capabilities.
    reachable from the proxy's network.
 3. `AUTH_MODE=dev` is refused as soon as `NODE_ENV=production`; check that
    `OIDC_*` is filled in before switching.
-4. Back up `/opt/clipvault/data` (database + media + session secret).
+4. Back up the database, session key **and** media volume (see [maintenance](MAINTENANCE.md)).
 5. Still open, to be decided according to exposure: no CSRF token (offset by
    `sameSite=lax`), in-memory sessions, per-process rate limiting, no
    per-member quota, and `ffmpeg` processing member-supplied files (isolate it
@@ -271,7 +328,5 @@ protocols, unprivileged container without capabilities.
 
 ## To do
 
-- Transcoding (today: a single source file + thumbnail)
-- Automatic purge of expired `link` clips and orphaned files
 - Player profile and a "my clips" page
-- Automated tests for the upload flow
+- Scheduling for backups and maintenance (currently explicit operator commands)

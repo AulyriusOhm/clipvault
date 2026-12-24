@@ -1,0 +1,19 @@
+<section class="panel" data-block="analytics">
+  <h2 class="rule-label">Views</h2>
+  <% const peak = Math.max(1, ...analytics.week.map(item => item.count)); %>
+  <div class="view-chart" aria-label="Daily page views over the last seven days">
+    <% for (const { day, count } of analytics.week) { %>
+    <div title="<%= day %> · <%= count %>">
+      <strong><%= count %></strong>
+      <div class="view-bar" style="height:<%= 52 * count / peak %>px"></div>
+      <time datetime="<%= day %>"><%= day.slice(5).replace('-', '/') %></time>
+    </div>
+    <% } %>
+  </div>
+  <div class="dl mt4">
+    <div><span class="dl__k">Last 30 days</span><strong><%= analytics.watch + analytics.share %></strong></div>
+    <div><span class="dl__k">Watch page</span><span><%= analytics.watch %></span></div>
+    <div><span class="dl__k">Share page</span><span><%= analytics.share %></span></div>
+  </div>
+  <p class="mono mt3">Page opens, not unique viewers · UTC. Daily counts start with v0.3.</p>
+</section>

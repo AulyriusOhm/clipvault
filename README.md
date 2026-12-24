@@ -9,8 +9,12 @@ a link.
   a group; a `dev` mode lets you try it without an identity provider.
 - **Per-clip visibility**: `public`, `members` (signed-in accounts), `link`
   (unlisted, readable by anyone with the URL).
-- **Direct playback** of the original file (`Range`, 206): no transcoding, a
-  4 GB clip plays without being downloaded in full.
+- **Direct playback** of the original file (`Range`, 206), with optional
+  **720p and 480p** H.264 copies (CPU, NVENC or VA-API).
+- **Excerpt editor** with preview and start/end markers. Save a separate
+  members-only clip without changing the original.
+- **Live uploads** with progress, cancellation, playback and one-click sharing.
+  Authors and admins can see per-clip daily and 30-day page views.
 - **Technical metadata** extracted on the fly by `ffprobe` (resolution, fps,
   codec, size, duration) and thumbnails by `ffmpeg`.
 - **Five themes**, chosen per instance from `/admin`: Ember, Tide, Moss, Aurora,
@@ -18,7 +22,8 @@ a link.
 - **Grid and list views** with quick link copying. Press `/` to search titles,
   descriptions, games, players and tags, or filter by game, tag, age and duration.
 - **Single-use invites**, view counter and public link expiry.
-- **A single service dependency**: SQLite. Backup = copy `data/`.
+- **SQLite** with [backup, restore and orphan cleanup](server/MAINTENANCE.md),
+  including media stored on a separate volume.
 
 ## Screenshots
 
@@ -48,12 +53,15 @@ framework and no build step.
 ```bash
 cd server
 npm install
-npm run db:seed        # demo database: 5 accounts, 14 clips
+npm run db:seed        # optional demo database: 5 accounts, 14 clips
+npm run media          # optional: generate playable demo videos (requires ffmpeg)
 npm start              # http://localhost:8099
 ```
 
 For development: `npm run dev` (hot reload); `npm run build` runs a full
-`tsc --noEmit`.
+`tsc --noEmit`. Run `npm test` with Node 22.18+ and `ffmpeg`/`ffprobe` installed.
+
+**Upgrading to 0.3.0?** See the [release notes and upgrade checklist](CHANGELOG.md).
 
 Configuration is environment-based — see [`server/.env.example`](server/.env.example)
 and [`server/README.md`](server/README.md) for the details (TLS-terminating

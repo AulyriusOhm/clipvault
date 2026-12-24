@@ -317,7 +317,15 @@ kbd { border: 1px solid var(--border); padding: 1px 7px; border-radius: 5px; fon
 .player__big:hover { color: var(--on); filter: brightness(1.12); }
 .player__bar, .player__vol { display: flex; align-items: center; gap: 9px; }
 .player__bar { padding: 9px 14px; font-size: 12px; font-variant-numeric: tabular-nums; }
-.player__bar .chip { background: #22232a; }
+.player__bar .chip, .player__quality { background: #22232a; }
+.player__quality { color: white; border: 1px solid #44444c; border-radius: 6px; padding: 5px; }
+.player__error { padding: 8px 14px; color: #ffb799; }
+.trim summary { font-family: var(--display); }
+.trim summary .section-title { font-size: 18px; }
+.trim[open] summary .ic { transform: rotate(180deg); }
+.view-chart { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); align-items: end; gap: 4px; text-align: center; font-size: 11px; font-variant-numeric: tabular-nums; color: var(--muted); }
+.view-chart strong { color: var(--text); }
+.view-bar { background: var(--accent); margin: 4px auto; width: 65%; border-radius: 3px 3px 0 0; border-bottom: 1px solid var(--border); }
 .player__btn { width: 32px; height: 32px; }
 .player__range { display: block; width: 70px; accent-color: var(--accent); cursor: pointer; }
 .scrub { flex: 1; position: relative; height: 22px; margin: 0 6px; cursor: pointer; touch-action: none; }
@@ -416,6 +424,9 @@ kbd { border: 1px solid var(--border); padding: 1px 7px; border-radius: 5px; fon
   .player__vol { gap: 2px; }
   .player__range { width: 50px; }
   .player__bar .chip { display: none; }
+  .player__bar:has(.player__quality) { flex-wrap: wrap; justify-content: space-between; }
+  .player__bar:has(.player__quality) .scrub { order: -1; flex-basis: 100%; }
+  .player__quality { max-width: 22%; padding-inline: 1px; }
   .public__bar { gap: 8px; }
   .auth__statline { gap: 14px; }
   .auth__stat .v { font-size: 18px; }
@@ -440,6 +451,9 @@ kbd { border: 1px solid var(--border); padding: 1px 7px; border-radius: 5px; fon
   .public__bar .btn { max-width: 49%; }
   .pager a { min-width: 26px; }
   .player__tag { font-size: 10px; left: 8px; top: 8px; }
+  .player__bar:has(.player__quality) .player__range { width: 34px; }
+  .player__time { white-space: nowrap; }
+  .view-chart { font-size: 10px; }
   .auth__figure .thumb__dur { bottom: 4px; right: 4px; }
 }
 @media (hover: none) {

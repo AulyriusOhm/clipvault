@@ -7,11 +7,13 @@
         <p class="page-sub flex"><%- include('partials/avatar', { userId: clip.uploader_id }) %><%= clip.uploader || 'unknown' %> · <%= fmt.relative(clip.created_at) %> · <%= clip.views %> view<%= clip.views === 1 ? '' : 's' %></p>
       </div>
       <div class="topbar__actions">
+        <% if (!expired) { %>
         <button class="btn btn--primary" type="button" data-copy="<%= baseUrl %>/c/<%= clip.slug %>"><svg aria-hidden="true" focusable="false" class="ic ic--sm"><use href="#i-link"></use></svg>Copy link</button>
+        <% } %>
         <% if (user) { %>
         <a class="btn" href="/media/<%= clip.slug %>/video?download=1" download><svg aria-hidden="true" focusable="false" class="ic ic--sm"><use href="#i-download"></use></svg>Download</a>
         <% } %>
-        <% if (user && (user.role === 'admin' || user.id === clip.uploader_id)) { %>
+        <% if (manage) { %>
         <a class="btn" href="/clips/<%= clip.slug %>/edit"><svg aria-hidden="true" focusable="false" class="ic ic--sm"><use href="#i-sliders"></use></svg>Edit</a>
         <% } %>
       </div>
@@ -26,12 +28,14 @@
             <%- include('partials/player', { clip: clip }) %>
           </section>
 
+          <% if (manage && clip.duration_s >= 0.1) { %><%- include('partials/trim') %><% } %>
+
           <section data-block="about">
             <div class="rule-label"><span>About</span></div>
             <% if (clip.description) { %>
             <p class="dim"><%= clip.description %></p>
             <% } else { %>
-            <p class="dim faint">No description.<% if (user && (user.role === 'admin' || user.id === clip.uploader_id)) { %> <a href="/clips/<%= clip.slug %>/edit">Add one</a>.<% } %></p>
+            <p class="dim faint">No description.<% if (manage) { %> <a href="/clips/<%= clip.slug %>/edit">Add one</a>.<% } %></p>
             <% } %>
             <% var tagList = clip.tags.split(' ').filter(Boolean); %>
             <% if (tagList.length) { %>
@@ -41,7 +45,7 @@
               <% }); %>
             </div>
             <% } else { %>
-            <p class="mono faint mt3">no tags<% if (user && (user.role === 'admin' || user.id === clip.uploader_id)) { %> — <a href="/clips/<%= clip.slug %>/edit">add some</a><% } %></p>
+            <p class="mono faint mt3">no tags<% if (manage) { %> — <a href="/clips/<%= clip.slug %>/edit">add some</a><% } %></p>
             <% } %>
           </section>
 
@@ -90,6 +94,9 @@
 
           <section class="panel" data-block="share">
             <div class="rule-label"><span>Share</span></div>
+            <% if (expired) { %>
+            <p class="dim">This link has expired. <a href="/clips/<%= clip.slug %>/edit">Change expiry</a></p>
+            <% } else { %>
             <p class="mono"><%= baseUrl %>/c/<%= clip.slug %></p>
             <div class="flex mt3">
               <button class="btn btn--primary btn--sm" type="button" data-copy="<%= baseUrl %>/c/<%= clip.slug %>"><svg aria-hidden="true" focusable="false" class="ic ic--sm"><use href="#i-copy"></use></svg>Copy</button>
@@ -104,7 +111,10 @@
                 <%= clip.views %> view<%= clip.views > 1 ? 's' : '' %><% if (clip.share_expires) { %> · expires <%= fmt.dateShort(clip.share_expires) %><% } %>
               </span>
             </div>
+            <% } %>
           </section>
+
+          <% if (analytics) { %><%- include('partials/analytics') %><% } %>
 
           <% if (suggested.length) { %>
           <section data-block="next">
@@ -142,7 +152,7 @@
           </section>
           <% } %>
 
-          <% if (user && (user.role === 'admin' || user.id === clip.uploader_id)) { %>
+          <% if (manage) { %>
           <section class="panel" data-block="delete">
             <div class="rule-label"><span>Delete</span></div>
             <p class="dim">The clip and its thumbnail will be erased from disk. Restricted to the uploader and to administrators.</p>

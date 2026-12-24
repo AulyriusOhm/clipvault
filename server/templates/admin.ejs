@@ -116,8 +116,8 @@
                 </div>
                 <div class="field">
                   <label for="max_upload_gb">Maximum file size</label>
-                  <input class="input" id="max_upload_gb" name="max_upload_gb" type="number" min="1" max="64" value="<%= settings.max_upload_gb %>">
-                  <span class="field__hint">in GB</span>
+                  <input class="input" id="max_upload_gb" name="max_upload_gb" type="number" required min="0.001" step="any" max="64" value="<%= settings.max_upload_gb %>">
+                  <span class="field__hint">in GB · takes effect on the next upload</span>
                 </div>
                 <div class="field">
                   <label for="invite_only">Access</label>

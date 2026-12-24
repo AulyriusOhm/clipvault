@@ -13,6 +13,7 @@
 
     <div class="content">
 
+      <% if (error) { %><p class="alert mb4" role="alert"><%= error %></p><% } %>
       <% if (flash) { %>
       <div class="alert alert--ok mb4" role="status">
         <svg aria-hidden="true" focusable="false" class="ic"><use href="#i-check"></use></svg>
@@ -114,9 +115,11 @@
               </div>
               <div class="field mt4">
                 <label for="expiry_days">Link expiry</label>
-                <input class="input" id="expiry_days" name="expiry_days" type="number" min="0" max="365"
-                       value="<%= clip.share_expires ? Math.max(0, Math.ceil((new Date(clip.share_expires.replace(' ', 'T') + 'Z').getTime() - Date.now()) / 86400000)) : 0 %>">
-                <span class="field__hint">in days — 0 = no expiry</span>
+                <% if (clip.visibility === 'link') { %>
+                <span class="field__hint"><%= expired ? 'Expired' : 'Current expiry:' %> <%= clip.share_expires ? clip.share_expires + ' UTC' : 'never' %></span>
+                <% } %>
+                <input class="input" id="expiry_days" name="expiry_days" type="number" min="0" max="365" placeholder="<%= clip.visibility === 'link' ? 'Keep current expiry' : 'Use instance default' %>">
+                <span class="field__hint">Days from now · 0 = never. Leave blank to keep an existing link unchanged.</span>
               </div>
               <p class="mono mt4 faint">Save applies to both metadata and visibility.</p>
             </div>

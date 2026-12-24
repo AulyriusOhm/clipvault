@@ -1,5 +1,5 @@
 import type { FastifyInstance } from "fastify";
-import { buildLoginUrl, completeLogin, devSignIn, logoutUrl, regenerateSession } from "../auth.ts";
+import { buildLoginUrl, completeLogin, devSignIn, logoutUrl } from "../auth.ts";
 import { baseContext } from "../context.ts";
 import { getSettings, publicHighlights } from "../db.ts";
 import { config } from "../config.ts";
@@ -35,7 +35,7 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
       return reply.code(404).send({ error: "not found" });
     }
     const { next } = request.body as { next?: string };
-    await regenerateSession(request);
+    await request.session.regenerate();
     const user = devSignIn(request);
     request.log.info({ user: user.username }, "dev sign-in");
     return reply.redirect(safeNext(next));
@@ -71,19 +71,7 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
       return reply.redirect("/login?error=callback%20incomplete");
     }
     try {
-      // regeneration wipes the session: the OIDC data must survive,
-      // otherwise completeLogin no longer finds its state nor its code_verifier
-      const carried = {
-        returnTo: request.session.returnTo,
-        oidcState: request.session.oidcState,
-        oidcNonce: request.session.oidcNonce,
-        oidcVerifier: request.session.oidcVerifier,
-      };
-      await regenerateSession(request);
-      request.session.returnTo = carried.returnTo;
-      request.session.oidcState = carried.oidcState;
-      request.session.oidcNonce = carried.oidcNonce;
-      request.session.oidcVerifier = carried.oidcVerifier;
+      await request.session.regenerate(["returnTo", "oidcState", "oidcNonce", "oidcVerifier", "inviteToken"]);
       const user = await completeLogin(request, q.code, q.state);
       request.log.info({ user: user.username }, "OIDC sign-in");
       const target = safeNext(request.session.returnTo);

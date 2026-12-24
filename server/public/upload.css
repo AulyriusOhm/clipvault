@@ -1,0 +1,12 @@
+#upload-form:not(.enhanced) .drop input { position: static; opacity: 1; height: auto; }
+#upload-form .drop .section-title { max-width: 100%; }
+#upload-form button:disabled { cursor: wait; opacity: .7; }
+#transfer-progress { display: block; width: 100%; margin-top: 8px; height: 10px; accent-color: var(--accent); }
+#queue .qitem { align-items: flex-start; }
+#queue .qitem__icon { margin-top: 2px; }
+#queue .qitem__name { flex: 1; min-width: 0; font-weight: 600; }
+#queue .badge { text-transform: capitalize; color: var(--accent); }
+#queue [data-state=done] .badge { color: var(--success); }
+#queue [data-state=failed] :is(.badge, .qitem__meta) { color: var(--danger); }
+#queue .qitem__meta { margin-top: 4px; }
+#queue [data-copy] { max-width: 100%; white-space: normal; }

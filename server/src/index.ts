@@ -35,12 +35,12 @@ const app = Fastify({
 await app.register(cookie);
 await app.register(session, {
   secret: config.sessionSecret,
-  cookie: { path: "/", httpOnly: true, sameSite: "lax", secure: config.cookieSecure, maxAge: 30 * 24 * 3600 },
+  cookie: { path: "/", httpOnly: true, sameSite: "lax", secure: config.cookieSecure, maxAge: 30 * 24 * 3600 * 1000 },
   saveUninitialized: false,
 });
 await app.register(formbody);
 await app.register(multipart, {
-  limits: { fileSize: config.maxUploadBytes, files: 1 },
+  limits: { fileSize: 64 * 1024 ** 3, files: 1 },
   throwFileSizeLimit: false,
 });
 await app.register(rateLimit, {
@@ -64,7 +64,7 @@ await app.register(view, {
 app.addHook("onSend", async (request, reply, payload) => {
   reply.header("x-content-type-options", "nosniff");
   reply.header("x-frame-options", "DENY");
-  reply.header("referrer-policy", "no-referrer");
+  reply.header("referrer-policy", "same-origin");
   reply.header("permissions-policy", "camera=(), microphone=(), geolocation=(), interest-cohort=()");
   reply.header("cross-origin-opener-policy", "same-origin");
   reply.header(
@@ -103,19 +103,11 @@ app.addHook("onRequest", async (request, reply) => {
   if (request.method === "GET" || request.method === "HEAD" || request.method === "OPTIONS") {
     return;
   }
-  const origine = request.headers.origin;
-  if (!origine) {
-    return;
-  }
-  let hote: string;
-  try {
-    hote = new URL(origine).host;
-  } catch {
-    return reply.code(403).send({ error: "invalid origin" });
-  }
-  const attendu = new URL(getSettings().public_url || config.baseUrl).host;
-  if (hote !== attendu) {
-    request.log.warn({ origine, attendu }, "write request refused: foreign origin");
+  const origin = request.headers.origin;
+  if (!origin) return;
+  const expected = new URL(getSettings().public_url || config.baseUrl).origin;
+  if (origin !== expected) {
+    request.log.warn({ origin, expected }, "write request refused: foreign origin");
     return reply.code(403).send({ error: "origin refused" });
   }
 });
@@ -155,5 +147,9 @@ app.setErrorHandler(async (error: FastifyError, request, reply) => {
   });
 });
 
-await app.listen({ host: config.host, port: config.port });
-app.log.info(`ClipVault ready on http://${config.host}:${config.port} · auth ${config.auth.mode}`);
+export { app };
+
+if (import.meta.filename === process.argv[1]) {
+  const address = await app.listen({ host: config.host, port: config.port });
+  app.log.info(`ClipVault ready on ${address} · auth ${config.auth.mode}`);
+}
