@@ -1,5 +1,14 @@
 # ClipVault releases
 
+## 0.3.1 — Watch
+
+- Watch puts playback first, with controls that fade during playback and a theater mode that moves recommendations below the video.
+- Recommendations reuse the library's clip cards, avatars and pixel art. On smaller screens they follow the clip information and actions.
+- Copy the link or download the original beside the author's name. Owners and admins can edit or delete from the overflow menu.
+- Switch between the description, file details, viewer statistics and excerpt tools using tabs or the keyboard. Existing access rules and the compact share page are unchanged.
+
+No database migration or configuration changes are required when upgrading from 0.3.0. Restarting the service clears in-memory sessions.
+
 ## 0.3.0 — Reliability & video
 
 - Uploads show real transfer progress and support cancellation. Processing updates automatically, with **Watch** and **Copy link** when ready. Failed uploads clean up their files; interrupted jobs are marked failed on startup.

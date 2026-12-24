@@ -103,8 +103,11 @@ test('upload, playback, analytics, expiry, trim, download and deletion', async t
   assert.deepEqual(Buffer.from(await (await get(video + '?download=1', member)).arrayBuffer()), bytes);
   const shared = await (await get(share)).text();
   assert.match(shared, /720p/);
-  assert.doesNotMatch(shared, /data-trim|data-block="analytics"/);
+  assert.doesNotMatch(shared, /data-trim|data-block="analytics"|watch-layout|data-theater/);
   const page = await (await get(watch, member)).text();
+  assert.match(page, /watch-layout--solo/);
+  assert.equal(page.match(/data-copy=/g)?.length, 1);
+  assert.match(page, /aria-controls="trim"/);
   assert.match(page, /data-trim/);
   assert.match(page, /data-block="analytics"/);
   assert.equal(viewStats(clip.id).watch, 1);
@@ -115,7 +118,11 @@ test('upload, playback, analytics, expiry, trim, download and deletion', async t
   assert.equal(getClip(clip.slug).share_expires, clip.share_expires);
   db.prepare("UPDATE clips SET share_expires=datetime('now', '-1 day') WHERE id=?").run(clip.id);
   assert.equal((await get(share)).status, 410);
-  assert.equal((await get(watch, member)).status, 200);
+  const expiredPage = await get(watch, member);
+  assert.equal(expiredPage.status, 200);
+  const expiredHtml = await expiredPage.text();
+  assert.match(expiredHtml, /Change expiry/);
+  assert.doesNotMatch(expiredHtml, /data-copy=/);
   assert.match(await (await get(action + '/edit', member)).text(), /Expired/);
   await post(action, edit, member);
   assert.equal((await get(share)).status, 410);
@@ -132,7 +139,7 @@ test('upload, playback, analytics, expiry, trim, download and deletion', async t
   const other = db.prepare("INSERT INTO users (subject, username, display_name) VALUES ('other','other','Other')").run();
   db.prepare('UPDATE clips SET uploader_id=? WHERE id=?').run(other.lastInsertRowid, clip.id);
   assert.equal((await post(action + '/trim', cut, member)).status, 403);
-  assert.doesNotMatch(await (await get(watch, member)).text(), /data-trim|data-block="analytics"/);
+  assert.doesNotMatch(await (await get(watch, member)).text(), /data-trim|data-block="analytics"|data-delete|aria-controls="trim"/);
   db.prepare('UPDATE clips SET uploader_id=? WHERE id=?').run(user.id, clip.id);
   assert.match((await post(action + '/trim', { ...cut, end: '99' }, member)).headers.get('location'), /cutError/);
   const response = await post(action + '/trim', cut, member);
@@ -141,6 +148,10 @@ test('upload, playback, analytics, expiry, trim, download and deletion', async t
   assert.equal(excerpt.state, 'done', excerpt.detail);
   const trimmed = getClip(excerpt.slug);
   assert.equal(trimmed.visibility, 'members');
+  const related = await (await get(watch, member)).text();
+  assert.match(related, /data-theater/);
+  assert.ok(related.includes(`href="/watch/${trimmed.slug}"`));
+  assert.ok(!(await (await get(watch)).text()).includes(trimmed.slug));
   assert.ok(Math.abs(trimmed.duration_s - 1) < 0.15);
   assert.equal((await get(`/media/${trimmed.slug}/video`)).status, 403);
   assert.deepEqual(readFileSync(path.join(media, clip.file_path)), bytes);

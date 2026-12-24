@@ -1,6 +1,6 @@
-<details class="panel trim" id="trim"<% if (cutError) { %> open<% } %>>
-  <summary class="flex flex--between"><span class="section-title">Create excerpt</span><svg aria-hidden="true" class="ic"><use href="#i-chev-down"></use></svg></summary>
-  <form class="mt4" method="post" action="/clips/<%= clip.slug %>/trim" data-trim>
+<section class="watch-pane" id="trim">
+  <h2 class="rule-label">Create excerpt</h2>
+  <form method="post" action="/clips/<%= clip.slug %>/trim" data-trim>
     <% if (cutError) { %><p role="alert" class="alert mb4"><%= cutError %></p><% } %>
     <p class="dim">Choose up to 5 minutes. The original stays untouched. The new clip will be visible to all instance members.</p>
     <div class="field mt4">
@@ -23,4 +23,4 @@
       <output class="num" data-selection aria-live="polite"></output>
     </div>
   </form>
-</details>
+</section>

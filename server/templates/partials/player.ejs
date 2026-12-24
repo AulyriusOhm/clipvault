@@ -29,6 +29,9 @@
     <% } else { %>
     <span class="chip chip--sq"><%= clip.height %>p<%= Math.round(clip.fps) %></span>
     <% } %>
+    <% if (typeof theater !== 'undefined' && theater) { %>
+    <button class="player__btn" type="button" data-theater aria-pressed="false" aria-label="Theater mode" title="Theater mode" hidden><svg class="ic" aria-hidden="true"><use href="#i-theater"></use></svg></button>
+    <% } %>
     <button class="player__btn" type="button" data-fullscreen aria-label="Fullscreen"><svg aria-hidden="true" focusable="false" class="ic"><use href="#i-expand"></use></svg></button>
   </div>
   <p class="player__error" role="alert" data-playback-error hidden>Unable to play this video in your browser.<% if (qualities.length || encoding) { %> Try a different quality.<% } %></p>

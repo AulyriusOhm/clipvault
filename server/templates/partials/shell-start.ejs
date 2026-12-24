@@ -6,6 +6,7 @@
 <title><%= title %></title>
 <meta name="theme-color" content="<%= theme.background %>">
 <link rel="stylesheet" href="/assets/styles.css?v=<%= version %>">
+<% if (typeof watchPage !== 'undefined' && watchPage) { %><link rel="stylesheet" href="/assets/watch.css?v=<%= version %>"><% } %>
 <script defer src="/assets/shell.js"></script>
 </head>
 <body>

@@ -1,3 +1,4 @@
+<% const inRail = typeof rail !== 'undefined' && rail; %>
 <article class="card">
   <a class="clip" href="/<%= route %>/<%= clip.slug %>">
     <div class="thumb<%= clip.thumb_path ? '' : ' thumb--empty' %>">
@@ -8,7 +9,11 @@
       <span class="thumb__play"><svg aria-hidden="true" class="ic"><use href="#i-play-fill"></use></svg></span>
     </div>
     <div class="clip__body">
+      <% if (inRail) { %>
+      <h3 class="clip__title" title="<%= clip.title %>"><%= clip.title %></h3>
+      <% } else { %>
       <h2 class="clip__title" title="<%= clip.title %>"><%= clip.title %></h2>
+      <% } %>
       <% if (clip.game_name) { %><span class="clip__game"><%= clip.game_name %></span><% } %>
       <div class="clip__foot">
         <%- include('avatar', { userId: clip.uploader_id }) %>
@@ -17,16 +22,18 @@
         <span class="views-count"><svg class="ic ic--sm" aria-hidden="true"><use href="#i-eye"></use></svg><%= clip.views %><span class="sr-only"> views</span></span>
       </div>
     </div>
+    <% if (!inRail) { %>
     <div class="specs">
       <span><%= fmt.resolution(clip.width, clip.height) %> · <%= Math.round(clip.fps) %> fps · <%= fmt.bytes(clip.size_bytes) %></span>
       <div class="flex">
         <% for (const tag of clip.tags.split(' ').filter(Boolean).slice(0, 3)) { %><span class="tag"><%= tag %></span><% } %>
       </div>
     </div>
+    <% } %>
   </a>
   <% if (linkExpired(clip)) { %>
   <span class="tag tag--accent">Link expired</span>
-  <% } else { %>
+  <% } else if (!inRail) { %>
   <button type="button" class="quick-copy" data-copy="<%= baseUrl %>/c/<%= clip.slug %>" title="Copy link" aria-label="Copy link to <%= clip.title %>"><svg class="ic" aria-hidden="true"><use href="#i-link"></use></svg></button>
   <% } %>
 </article>

@@ -1,173 +1,110 @@
-<%- include('partials/shell-start') %>
+<%- include('partials/shell-start', { watchPage: true }) %>
+<%
+  const tags = clip.tags.split(' ').filter(Boolean);
+  const canTrim = manage && clip.duration_s >= 0.1;
+  const visibility = { public: 'Public', members: 'Members only', link: 'Unlisted' }[clip.visibility];
+  const visibilityIcon = { public: 'globe', members: 'user', link: 'link' }[clip.visibility];
+  const shareUrl = `${baseUrl}/c/${clip.slug}`;
+  const tabs = [['about', 'About', 'film'], ['details', 'Details', 'info']];
+  if (analytics) tabs.push(['analytics', 'Stats', 'chart']);
+  if (canTrim) tabs.push(['trim', 'Create excerpt', 'cut']);
+%>
+<div class="watch-layout<%= suggested.length ? '' : ' watch-layout--solo' %>">
+  <article class="watch-primary">
+    <div class="watch-screen" data-block="player">
+      <%- include('partials/player', { theater: suggested.length > 0 }) %>
+      <a class="watch-back" href="/library"><svg class="ic ic--sm" aria-hidden="true"><use href="#i-chev-left"></use></svg>Library</a>
+    </div>
 
-    <header class="topbar">
-      <div>
-        <p class="micro"><a href="/library">Library</a> · <%= clip.game_name || 'no game' %><% if (clip.tags) { %> · <a href="/library?tag=<%= encodeURIComponent(clip.tags.split(' ')[0]) %>"><%= clip.tags.split(' ')[0] %></a><% } %></p>
-        <h1 class="page-title mt2"><%= clip.title %></h1>
-        <p class="page-sub flex"><%- include('partials/avatar', { userId: clip.uploader_id }) %><%= clip.uploader || 'unknown' %> · <%= fmt.relative(clip.created_at) %> · <%= clip.views %> view<%= clip.views === 1 ? '' : 's' %></p>
+    <header class="watch-heading">
+      <div class="watch-context">
+        <% if (clip.game_slug) { %>
+        <a href="/library?game=<%= encodeURIComponent(clip.game_slug) %>"><svg class="ic" aria-hidden="true"><use href="#i-game"></use></svg><%= clip.game_name %></a>
+        <% } %>
+        <span><svg class="ic ic--sm" aria-hidden="true"><use href="#i-<%= visibilityIcon %>"></use></svg><%= visibility %></span>
+        <% if (expired) { %>
+        <a href="/clips/<%= clip.slug %>/edit">Link expired · Change expiry</a>
+        <% } else if (clip.share_expires) { %>
+        <span>Expires <%= fmt.dateShort(clip.share_expires) %></span>
+        <% } %>
       </div>
-      <div class="topbar__actions">
-        <% if (!expired) { %>
-        <button class="btn btn--primary" type="button" data-copy="<%= baseUrl %>/c/<%= clip.slug %>"><svg aria-hidden="true" focusable="false" class="ic ic--sm"><use href="#i-link"></use></svg>Copy link</button>
-        <% } %>
-        <% if (user) { %>
-        <a class="btn" href="/media/<%= clip.slug %>/video?download=1" download><svg aria-hidden="true" focusable="false" class="ic ic--sm"><use href="#i-download"></use></svg>Download</a>
-        <% } %>
-        <% if (manage) { %>
-        <a class="btn" href="/clips/<%= clip.slug %>/edit"><svg aria-hidden="true" focusable="false" class="ic ic--sm"><use href="#i-sliders"></use></svg>Edit</a>
-        <% } %>
+      <h1 class="page-title"><%= clip.title %></h1>
+      <div class="watch-byline">
+        <div class="watch-author">
+          <%- include('partials/avatar', { userId: clip.uploader_id }) %>
+          <strong><%= clip.uploader || 'unknown' %></strong>
+          <span title="<%= fmt.dateLong(clip.created_at) %>"><%= fmt.relative(clip.created_at) %></span>
+          <span class="views-count"><svg class="ic ic--sm" aria-hidden="true"><use href="#i-eye"></use></svg><%= clip.views %> view<%= clip.views === 1 ? '' : 's' %></span>
+        </div>
+        <div class="watch-actions">
+          <% if (!expired) { %>
+          <button type="button" class="btn btn--primary" data-copy="<%= shareUrl %>"><svg class="ic ic--sm" aria-hidden="true"><use href="#i-link"></use></svg>Copy link</button>
+          <% } %>
+          <% if (user) { %>
+          <a class="btn" href="/media/<%= clip.slug %>/video?download=1" download><svg class="ic ic--sm" aria-hidden="true"><use href="#i-download"></use></svg>Download</a>
+          <% } %>
+          <% if (manage) { %>
+          <details class="watch-manage">
+            <summary class="btn btn--icon" aria-label="Manage clip" title="Manage clip"><svg class="ic" aria-hidden="true"><use href="#i-more"></use></svg></summary>
+            <div class="menu">
+              <a href="/clips/<%= clip.slug %>/edit"><svg class="ic ic--sm" aria-hidden="true"><use href="#i-sliders"></use></svg>Edit clip</a>
+              <form method="post" action="/clips/<%= clip.slug %>/delete" data-delete>
+                <button type="submit"><svg class="ic ic--sm" aria-hidden="true"><use href="#i-trash"></use></svg>Delete clip</button>
+              </form>
+            </div>
+          </details>
+          <% } %>
+        </div>
       </div>
     </header>
 
-    <div class="content">
-      <div class="watch-cols">
-
-        <div class="stack">
-
-          <section data-block="player">
-            <%- include('partials/player', { clip: clip }) %>
-          </section>
-
-          <% if (manage && clip.duration_s >= 0.1) { %><%- include('partials/trim') %><% } %>
-
-          <section data-block="about">
-            <div class="rule-label"><span>About</span></div>
-            <% if (clip.description) { %>
-            <p class="dim"><%= clip.description %></p>
-            <% } else { %>
-            <p class="dim faint">No description.<% if (manage) { %> <a href="/clips/<%= clip.slug %>/edit">Add one</a>.<% } %></p>
-            <% } %>
-            <% var tagList = clip.tags.split(' ').filter(Boolean); %>
-            <% if (tagList.length) { %>
-            <div class="flex mt3">
-              <% tagList.forEach(function (tag) { %>
-              <a class="tag tag--accent" href="/library?tag=<%= encodeURIComponent(tag) %>"><%= tag %></a>
-              <% }); %>
-            </div>
-            <% } else { %>
-            <p class="mono faint mt3">no tags<% if (manage) { %> — <a href="/clips/<%= clip.slug %>/edit">add some</a><% } %></p>
-            <% } %>
-          </section>
-
-          <section data-block="tech">
-            <div class="rule-label"><span>Technical details</span></div>
-            <div class="dl">
-              <div><span class="dl__k">Game</span><span class="dl__v"><%= clip.game_name || '—' %></span></div>
-              <div><span class="dl__k">Player</span><span class="dl__v"><%= clip.uploader || '—' %></span></div>
-              <div><span class="dl__k">Uploaded on</span><span class="dl__v"><%= fmt.dateLong(clip.created_at) %> · <%= fmt.clock(clip.created_at) %></span></div>
-              <div><span class="dl__k">Duration</span><span class="dl__v"><%= fmt.duration(clip.duration_s) %></span></div>
-              <div><span class="dl__k">Resolution</span><span class="dl__v"><%= fmt.resolution(clip.width, clip.height) %></span></div>
-              <div><span class="dl__k">Frame rate</span><span class="dl__v"><%= Math.round(clip.fps) %> fps</span></div>
-              <div><span class="dl__k">Codec</span><span class="dl__v"><%= clip.codec || '—' %></span></div>
-              <div><span class="dl__k">Bitrate</span><span class="dl__v"><%= clip.bitrate_kbps ? fmt.bitrate(clip.bitrate_kbps) : '—' %></span></div>
-              <div><span class="dl__k">Size</span><span class="dl__v"><%= fmt.bytes(clip.size_bytes) %></span></div>
-              <div><span class="dl__k">Source</span><span class="dl__v"><%= clip.source_path ? 'import' : 'direct upload' %></span></div>
-            </div>
-          </section>
-
-          <section data-block="history">
-            <div class="rule-label"><span>File history</span></div>
-            <div class="panel">
-              <div class="rowline">
-                <svg aria-hidden="true" focusable="false" class="ic ic--sm faint"><use href="#i-upload"></use></svg>
-                <span class="grow"><%= clip.source_path ? 'Imported from disk' : 'Uploaded' %> by <strong><%= clip.uploader || 'unknown' %></strong></span>
-                <span class="num"><%= fmt.relative(clip.created_at) %></span>
-              </div>
-              <% if (clip.updated_at) { %>
-              <div class="rowline">
-                <svg aria-hidden="true" focusable="false" class="ic ic--sm faint"><use href="#i-tag"></use></svg>
-                <span class="grow">Metadata edited</span>
-                <span class="num"><%= fmt.relative(clip.updated_at) %></span>
-              </div>
-              <% } %>
-              <div class="rowline">
-                <svg aria-hidden="true" focusable="false" class="ic ic--sm faint"><use href="#i-eye"></use></svg>
-                <span class="grow">Visibility: <strong><%= clip.visibility === 'public' ? 'public' : clip.visibility === 'members' ? 'members' : 'link access' %></strong></span>
-                <span class="num"><%= clip.views %> view<%= clip.views > 1 ? 's' : '' %></span>
-              </div>
-            </div>
-          </section>
-
-        </div>
-
-        <div class="stack">
-
-          <section class="panel" data-block="share">
-            <div class="rule-label"><span>Share</span></div>
-            <% if (expired) { %>
-            <p class="dim">This link has expired. <a href="/clips/<%= clip.slug %>/edit">Change expiry</a></p>
-            <% } else { %>
-            <p class="mono"><%= baseUrl %>/c/<%= clip.slug %></p>
-            <div class="flex mt3">
-              <button class="btn btn--primary btn--sm" type="button" data-copy="<%= baseUrl %>/c/<%= clip.slug %>"><svg aria-hidden="true" focusable="false" class="ic ic--sm"><use href="#i-copy"></use></svg>Copy</button>
-              <span class="chip">
-                <svg aria-hidden="true" focusable="false" class="ic ic--sm"><use href="#i-<%= clip.visibility === 'public' ? 'globe' : clip.visibility === 'members' ? 'user' : 'lock' %>"></use></svg>
-                <%= clip.visibility === 'public' ? 'Public' : clip.visibility === 'members' ? 'Members' : 'Link access' %>
-              </span>
-            </div>
-            <div class="flex mt4">
-              <span class="mono">
-                <svg aria-hidden="true" focusable="false" class="ic ic--sm" style="vertical-align:-3px"><use href="#i-eye"></use></svg>
-                <%= clip.views %> view<%= clip.views > 1 ? 's' : '' %><% if (clip.share_expires) { %> · expires <%= fmt.dateShort(clip.share_expires) %><% } %>
-              </span>
-            </div>
-            <% } %>
-          </section>
-
-          <% if (analytics) { %><%- include('partials/analytics') %><% } %>
-
-          <% if (suggested.length) { %>
-          <section data-block="next">
-            <div class="rule-label"><span>Up next</span></div>
-            <a class="clip clip--wide" href="/watch/<%= suggested[0].slug %>">
-              <div class="thumb thumb--sm<%= suggested[0].thumb_path ? '' : ' thumb--empty' %>">
-                <% if (suggested[0].thumb_path) { %><img class="thumb__img" src="/media/<%= suggested[0].slug %>/thumb" alt="" loading="lazy"><% } %>
-                <span class="thumb__dur"><%= fmt.duration(suggested[0].duration_s) %></span>
-              </div>
-              <div class="clip__body">
-                <h2 class="clip__title"><%= suggested[0].title %></h2>
-                <p class="clip__meta"><%= suggested[0].game_name ? suggested[0].game_name + ' · ' : '' %><%= suggested[0].uploader || 'unknown' %> · <%= fmt.bytes(suggested[0].size_bytes) %></p>
-              </div>
-            </a>
-          </section>
-          <% } %>
-
-          <% if (suggested.length > 1) { %>
-          <section data-block="suggest">
-            <div class="rule-label"><span>Suggestions</span></div>
-            <div class="panel">
-              <% suggested.slice(1).forEach(function (item, index) { %>
-              <a class="clip clip--wide<%= index > 0 ? ' mt3' : '' %>" href="/watch/<%= item.slug %>">
-                <div class="thumb thumb--sm<%= item.thumb_path ? '' : ' thumb--empty' %>">
-                  <% if (item.thumb_path) { %><img class="thumb__img" src="/media/<%= item.slug %>/thumb" alt="" loading="lazy"><% } %>
-                  <span class="thumb__dur"><%= fmt.duration(item.duration_s) %></span>
-                </div>
-                <div class="clip__body">
-                  <h2 class="clip__title"><%= item.title %></h2>
-                  <p class="clip__meta"><%= item.game_name ? item.game_name + ' · ' : '' %><%= item.uploader || 'unknown' %> · <%= fmt.bytes(item.size_bytes) %></p>
-                </div>
-              </a>
-              <% }); %>
-            </div>
-          </section>
-          <% } %>
-
-          <% if (manage) { %>
-          <section class="panel" data-block="delete">
-            <div class="rule-label"><span>Delete</span></div>
-            <p class="dim">The clip and its thumbnail will be erased from disk. Restricted to the uploader and to administrators.</p>
-            <form method="post" action="/clips/<%= clip.slug %>/delete" data-delete>
-              <button class="btn btn--danger btn--block mt4" type="submit"><svg aria-hidden="true" focusable="false" class="ic ic--sm"><use href="#i-trash"></use></svg>Delete this clip</button>
-            </form>
-          </section>
-          <% } %>
-
-        </div>
-
-      </div>
+    <div class="watch-tabs" role="tablist" aria-label="Clip information and tools" hidden>
+      <% for (const [id, label, icon] of tabs) { %>
+      <button type="button" role="tab" id="tab-<%= id %>" aria-controls="<%= id %>"><svg class="ic ic--sm" aria-hidden="true"><use href="#i-<%= icon %>"></use></svg><%= label %></button>
+      <% } %>
     </div>
+    <section class="watch-pane" id="about" data-block="about">
+      <h2 class="rule-label">About</h2>
+      <% if (clip.description) { %><p class="watch-description"><%= clip.description %></p><% } %>
+      <% if (tags.length) { %>
+      <div class="flex watch-tags">
+        <% for (const tag of tags) { %><a class="tag tag--accent" href="/library?tag=<%= encodeURIComponent(tag) %>"><%= tag %></a><% } %>
+      </div>
+      <% } else if (!clip.description) { %>
+      <p class="dim"><% if (manage) { %><a href="/clips/<%= clip.slug %>/edit">Add a description or tags</a><% } else { %>No description.<% } %></p>
+      <% } %>
+    </section>
+    <section class="watch-pane" id="details" data-block="tech">
+      <h2 class="rule-label">Clip details</h2>
+      <div class="watch-specs">
+        <% for (const [label, value] of [
+          ['Duration', fmt.duration(clip.duration_s)], ['Resolution', fmt.resolution(clip.width, clip.height)],
+          ['Frame rate', Math.round(clip.fps) + ' fps'], ['Codec', clip.codec || '—'],
+          ['Bitrate', clip.bitrate_kbps ? fmt.bitrate(clip.bitrate_kbps) : '—'], ['Size', fmt.bytes(clip.size_bytes)]
+        ]) { %>
+        <div><span class="num"><%= label %></span><strong><%= value %></strong></div>
+        <% } %>
+      </div>
+      <p class="dim mt4"><%= clip.source_path ? 'Imported from disk' : 'Uploaded' %> by <%= clip.uploader || 'unknown' %> on <%= fmt.dateLong(clip.created_at) %> at <%= fmt.clock(clip.created_at) %>.<% if (clip.updated_at) { %> Metadata edited <%= fmt.relative(clip.updated_at) %>.<% } %></p>
+      <% if (!expired) { %><p class="dim mt2">Share link · <a href="/c/<%= clip.slug %>"><%= shareUrl %></a></p><% } %>
+    </section>
+    <% if (analytics) { %><%- include('partials/analytics') %><% } %>
+    <% if (canTrim) { %><%- include('partials/trim') %><% } %>
+  </article>
 
-    <script src="/assets/player.js?v=<%= version %>" defer></script>
-    <script src="/assets/copy.js" defer></script>
-
+  <% if (suggested.length) { %>
+  <aside class="watch-rail" aria-labelledby="next-title">
+    <h2 class="watch-horizon" id="next-title"><svg aria-hidden="true"><use href="#i-invader"></use></svg>Up next</h2>
+    <div class="watch-recs">
+      <% for (const item of suggested) { %>
+      <%- include('partials/clip-card', { clip: item, route: 'watch', rail: true }) %>
+      <% } %>
+    </div>
+    <a class="watch-browse" href="/library">Browse library<svg class="ic ic--sm" aria-hidden="true"><use href="#i-chev-right"></use></svg></a>
+  </aside>
+  <% } %>
+</div>
+<script src="/assets/player.js?v=<%= version %>" defer></script>
+<script src="/assets/copy.js" defer></script>
+<script src="/assets/watch.js?v=<%= version %>" defer></script>
 <%- include('partials/shell-end') %>
